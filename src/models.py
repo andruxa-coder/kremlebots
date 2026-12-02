@@ -1,7 +1,11 @@
 from pydantic import BaseModel, Field
 
-class GraceBot(BaseModel):
+class GraceOneBotModel(BaseModel):
     botname: str
-    reply_rate: float = Field(ge=0, le=1)
     emoji: str = ""
     reasoning: str = ""
+    reply_rate: float = Field(ge=0, le=1)
+
+class AnswerModel(BaseModel):
+    message_id: int
+    answer: str
