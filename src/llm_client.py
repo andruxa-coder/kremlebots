@@ -52,7 +52,7 @@ class LLM:
                 }
             )
             data = completion.choices[0].message.parsed
-            return Schema.model_validate_json(data)
+            return data
 
         except OpenAIError as error:
             raise "OpenAIError: " + error
