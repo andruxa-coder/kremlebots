@@ -7,7 +7,6 @@ class Bot:
     def __init__(
             self,
             token: str,
-            group_id: int,
             llm: LLM,
             botname: str,
             character: str,
@@ -15,7 +14,6 @@ class Bot:
             on_listening_do: function
         ):
         self.token = token
-        self.group_id = group_id
         self.llm = llm
         self.botname = botname
         self.character = character
@@ -26,8 +24,6 @@ class Bot:
         self.bot = None
         self.active = False
         self.is_listener = False
-
-        self.bot.register_message_handler(self.handle, func=lambda m: True)
 
 
     def start(self):
@@ -42,7 +38,7 @@ class Bot:
 
     def _listener_handler(self, message):
         try:
-            self.on_listening_do()
+            self.on_listening_do(message)
         except:
             self.on_error_do(self.botname)
 
@@ -65,12 +61,12 @@ class Bot:
         if not self._decision_maker_layer():
             return
         
-        data = self.llm.generate_with_schema(
+        data: AnswerModel = self.llm.generate_with_schema(
             system_prompt=ANSWER_PROMPT.format(
                 botname=self.botname,
                 character=self.character
             ),
-            prompt=history,
+            prompt="\n".join(history),
             Schema=AnswerModel
         )
 

@@ -2,6 +2,7 @@ from src.bot import Bot
 from src.llm_client import LLM
 from src.models import GraceOneBotModel
 from src.promts import GRACE_PROMPT
+from collections import deque
 
 # Работает только в одной группе
 # Без tools, typing_speed и прочего
@@ -15,7 +16,7 @@ class BotsManager:
         self.llm = llm
         self.group_id = group_id
         self.bots: dict[str, Bot] = {}
-        self.history = str
+        self.history = deque(maxlen=10)
 
     def _update_listener_bot(self):
         """Обновляет слушателя среди активных ботов"""
@@ -29,24 +30,25 @@ class BotsManager:
         self._update_listener_bot()
 
 
-    def _update_chat_history(self):
-        # group_id
-        self.history = ""
-
     def _grace_choose_candidats(self):
-        self._update_chat_history()
-
         available_bots = "\n\n".join([f"Имя: {bot.botname}\nХарактер: {bot.character}" for bot in self.bots if bot.active])
 
-        grace_decision = self.llm.generate_with_schema(
+        grace_decision: list[GraceOneBotModel] = self.llm.generate_with_schema(
             system_prompt=GRACE_PROMPT.format(available_bots=available_bots),
-            prompt=self.history,
+            prompt="\n".join(self.history),
             Schema=list[GraceOneBotModel]
         )
 
-        
+        return [data.botname for data in grace_decision if data.reply_rate > 0.5]
 
-    def ping_bots(self, botnames: list[str]):
+    def ping_bots(self, new_message):
+        # Пока странно, что тут сразу update history + puts cents
+        # Срабатывает при каждом сообщении :/
+        # Видит только text_messages
+        sender = f"{new_message.from_user.first_name} {new_message.from_user.last_name}".strip()
+        self.history.append(f'\n{new_message.message_id}. [{sender}]: {new_message.text}')
+
+        botnames = self._grace_choose_candidats()
         for botname in botnames:
             self.bots[botname].puts_two_cents(group_id=self.group_id, history=self.history)
 
@@ -62,12 +64,11 @@ class BotsManager:
         
         new_bot = Bot(
             token=token,
-            group_id=self.group_id,
             llm=self.llm,
             botname=botname,
             character=character,
             on_error_do=self._im_crashed,
-            on_listening_do=self._grace_choose_candidats
+            on_listening_do=self.ping_bots
         )
         if not self.bots:
             new_bot.start_listening()
