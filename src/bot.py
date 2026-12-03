@@ -2,7 +2,7 @@ from telebot import TeleBot
 import threading
 from src.llm_client import LLM
 from src.models import AnswerModel
-from src.promts import ANSWER_PROMPT
+from src.prompts import ANSWER_PROMPT
 
 class Bot:
     def __init__(
@@ -11,8 +11,8 @@ class Bot:
             llm: LLM,
             botname: str,
             character: str,
-            on_error_do: function,
-            on_listening_do: function
+            on_error_do,
+            on_listening_do
         ):
         self.token = token
         self.llm = llm
@@ -21,21 +21,19 @@ class Bot:
         self.on_error_do = on_error_do
         self.on_listening_do = on_listening_do
 
-        self.bot: TeleBot | None = None
+        self.bot = TeleBot(token=self.token)
         self.active: bool = False
         self.is_listener: bool = False
 
-        self._poll_thread.Thread | None = None
+        self._poll_thread: threading.Thread | None = None
 
 
     def start(self):
-        self.bot = TeleBot(token=self.token)
         self.active = True
 
     def stop(self) -> bool:
         was_listener = self.stop_listening()
         self.active = False
-        self.bot = None
         return was_listener
 
 
@@ -48,24 +46,29 @@ class Bot:
                 self.on_error_do(self.botname)
 
     def start_listening(self):
+        if self.is_listener or not self.bot:
+            return
         self.bot.register_message_handler(self.on_listening_do)
         self.is_listener = True
 
         self._poll_thread = threading.Thread(target=self._run_polling, daemon=True)
         self._poll_thread.start()
+        print(self.botname + ": Я слушатель!")
 
     def stop_listening(self) -> bool:
         was_listener = self.is_listener
         self.is_listener = False
         if self.bot:
             self.bot.stop_polling()
+        if self._poll_thread and self._poll_thread.is_alive():
+            self._poll_thread.join(timeout=25)
         return was_listener
 
 
     def _decision_maker_layer(self):
         return True
 
-    def puts_two_cents(self, group_id: int, history: str) -> tuple[int, str]:
+    def puts_two_cents(self, group_id: int, history: list[str]) -> tuple[int, str]:
         if not self._decision_maker_layer():
             return
 
@@ -84,6 +87,7 @@ class Bot:
             chat_id=group_id,
             text=data.answer,
             reply_to_message_id=data.message_id,
-            parse_mode='Markdown'
+            allow_sending_without_reply=True,
+            #parse_mode='Markdown'
         )
         return self_message.message_id, data.answer

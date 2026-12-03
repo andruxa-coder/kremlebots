@@ -31,7 +31,8 @@ class LLM:
             return response.choices[0].message.content
 
         except OpenAIError as error:
-            raise "OpenAIError: " + error
+            print("OpenAIError: " + error)
+            raise
 
 
     def generate_with_schema(self, system_prompt: str, prompt: str, Schema):
@@ -46,7 +47,7 @@ class LLM:
                 extra_body={
                     "provider": {
                         "require_parameters": True,
-                        "order": ["OpenAI", "Azure"],
+                        "order": self.providers,
                         "allow_fallbacks": False
                     }
                 }
@@ -55,6 +56,8 @@ class LLM:
             return data
 
         except OpenAIError as error:
-            raise "OpenAIError: " + error
+            print("OpenAIError: " + error)
+            raise
         except ValidationError as error:
-            raise "ValidationError: " + error
+            print("ValidationError: " + error)
+            raise
